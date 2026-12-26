@@ -23,9 +23,10 @@ module.exports.addWalletBalance = function addWalletBalance () {
     const cardId = req.body.paymentId
     const card = cardId ? await CardModel.findOne({ where: { id: cardId, UserId: req.body.UserId } }) : null
     if (card) {
-      const wallet = await WalletModel.increment({ balance: req.body.balance }, { where: { UserId: req.body.UserId } })
-      if (wallet) {
-        res.status(200).json({ status: 'success', data: wallet.balance })
+      const [, affectedCount] = await WalletModel.increment({ balance: req.body.balance }, { where: { UserId: req.body.UserId } })
+      if ((affectedCount ?? 0) > 0) {
+        const wallet = await WalletModel.findOne({ where: { UserId: req.body.UserId } })
+        res.status(200).json({ status: 'success', data: wallet?.balance })
       } else {
         res.status(404).json({ status: 'error' })
       }
