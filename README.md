@@ -51,6 +51,7 @@ For a detailed introduction, full list of features and architecture overview ple
 - [Demo](#demo)
 - [Documentation](#documentation)
     - [Node.js version compatibility](#nodejs-version-compatibility)
+    - [Performance testing](#performance-testing)
     - [Troubleshooting](#troubleshooting)
     - [Official companion guide](#official-companion-guide)
 - [Contributing](#contributing)
@@ -227,6 +228,26 @@ offered accordingly.
 Juice Shop is automatically tested _only on the latest `.x` minor version_ of each node.js version mentioned above!
 There is no guarantee that older minor node.js releases will always work with Juice Shop!
 Please make sure you stay up to date with your chosen version.
+
+### Performance testing
+
+The repository includes repeatable k6 and Apache JMeter performance tests for the public start page, product list and
+product search endpoints. The tests cover 1 and 5 virtual users, with k6 threshold checks for p95 response time,
+failed requests and successful checks.
+
+Start Juice Shop on Node 26, then run:
+
+```bash
+mkdir -p reports
+k6 run --summary-export=reports/k6-1-vus.json performance/k6.js
+PERF_VUS=5 k6 run --summary-export=reports/k6-5-vus.json performance/k6.js
+jmeter -n -t performance/juice-shop.jmx -Jusers=1 -Jiterations=30 -l reports/jmeter-1-vus.csv -e -o reports/jmeter-1-vus-report
+jmeter -n -t performance/juice-shop.jmx -Jusers=5 -Jiterations=30 -l reports/jmeter-5-vus.csv -e -o reports/jmeter-5-vus-report
+```
+
+k6 reports are written to `reports/k6-<users>-vus.json`. JMeter writes a CSV result and HTML dashboard under `reports/`.
+See [Performance testing](performance/README.md) for thresholds, red-threshold demonstrations and report interpretation.
+Beginners can follow the [step-by-step labs](performance/README.md#beginnerslabs) (in Dutch).
 
 ### Troubleshooting
 

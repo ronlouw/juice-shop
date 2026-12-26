@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Performance testen met Juice Shop</title>
+  <style>
+    @font-face {
+      font-family: Poppins;
+      src: url("fonts/Poppins-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Poppins;
+      src: url("fonts/Poppins-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-display: swap;
+    }
+    :root {
+      color-scheme: light;
+      font-family: Poppins, Tahoma, sans-serif;
+      --background: #ffffff;
+      --surface: #eef5fd;
+      --text: #272727;
+      --muted: #464646;
+      --accent: #006bdc;
+      --accent-dark: #0052a9;
+      --line: #a7c7e9;
+      --warm: #ff5518;
+      --green: #44d07c;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--text); }
+    main { min-height: calc(100vh - 5rem); }
+    .slide {
+      min-height: calc(100vh - 5rem);
+      max-width: 76rem;
+      margin: auto;
+      padding: clamp(2rem, 5vw, 5rem);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1.2rem;
+    }
+    .slide[hidden] { display: none; }
+    h1, h2, h3, p, ul, ol, pre { margin: 0; }
+    h1 { font-size: clamp(2.8rem, 7vw, 6rem); line-height: 1.05; letter-spacing: -.04em; font-weight: 700; }
+    h2 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; letter-spacing: -.03em; font-weight: 700; }
+    h3 { font-size: 1.2rem; color: var(--accent); font-weight: 700; }
+    p, li { font-size: clamp(1.05rem, 1.7vw, 1.4rem); line-height: 1.45; }
+    li + li { margin-top: .55rem; }
+    ul, ol { padding-left: 1.5em; }
+    .eyebrow { color: var(--accent); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: .9rem; }
+    .lead { color: var(--muted); font-size: clamp(1.2rem, 2.2vw, 1.7rem); max-width: 60rem; }
+    .accent { color: var(--accent); }
+    .warm { color: var(--warm); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: .9rem; padding: 1.3rem; }
+    .card p { font-size: 1.05rem; margin-top: .5rem; }
+    .note { border-left: .3rem solid var(--warm); padding: .8rem 1rem; background: #fff4f0; color: var(--text); }
+    .note p { font-size: 1.05rem; }
+    pre { overflow-x: auto; padding: 1rem 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: .7rem; }
+    code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em; }
+    pre code { font-size: clamp(.85rem, 1.4vw, 1.1rem); line-height: 1.5; }
+    a { color: var(--accent); }
+    table { border-collapse: collapse; width: 100%; font-size: clamp(.95rem, 1.5vw, 1.15rem); }
+    th, td { padding: .8rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); background: var(--surface); }
+    .brand { position: fixed; z-index: 2; top: 1.25rem; right: clamp(1rem, 4vw, 3rem); width: clamp(8.5rem, 14vw, 11rem); }
+    .brand img { display: block; width: 100%; height: auto; }
+    nav { position: sticky; bottom: 0; min-height: 5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem clamp(1rem, 4vw, 3rem); background: var(--background); border-top: 1px solid var(--line); }
+    .controls { display: flex; align-items: center; gap: .75rem; }
+    button { font: inherit; color: #fff; background: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: .6rem 1rem; cursor: pointer; }
+    button:hover:not(:disabled), button:focus-visible { outline: 3px solid var(--warm); outline-offset: 2px; }
+    button:disabled { opacity: .4; cursor: default; }
+    #counter, .hint { color: var(--muted); font-size: .9rem; }
+    @media (max-width: 600px) {
+      .hint { display: none; }
+      .slide { padding: 1.5rem; }
+      .brand { top: .75rem; right: 1rem; width: 7rem; }
+    }
+    @media print {
+      body { background: white; }
+      main { min-height: 0; }
+      .slide, .slide[hidden] { display: flex !important; min-height: 100vh; max-width: none; page-break-after: always; break-after: page; }
+      .slide:last-child { page-break-after: auto; break-after: auto; }
+      nav { display: none; }
+      .brand { position: fixed; }
+    }
+  </style>
+</head>
+<body>
+<div class="brand" aria-label="Squerist"><img src="assets/squerist-logo.png" alt="Squerist · A Great Place to Work"></div>
+<main id="deck">
+  <section class="slide" aria-label="Titel">
+    <p class="eyebrow">Praktische training · beginners</p>
+    <h1>Performance<br><span class="accent">testen</span></h1>
+    <p class="lead">Van één HTTP-request naar meten met k6 en JMeter in OWASP Juice Shop.</p>
+    <p>Vier labs · meten, begrijpen, vergelijken</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">De route</p>
+    <h2>Wat ga je leren?</h2>
+    <div class="grid">
+      <div class="card"><h3>01 · Meten</h3><p>Eén verzoek sturen en een responstijd lezen.</p></div>
+      <div class="card"><h3>02 · k6</h3><p>Een script bouwen en drempels begrijpen.</p></div>
+      <div class="card"><h3>03 · JMeter</h3><p>Een testplan maken en resultaten bekijken.</p></div>
+      <div class="card"><h3>04 · Vergelijken</h3><p>Resultaten interpreteren zonder te snel conclusies te trekken.</p></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Waarom performance?</p>
+    <h2>Werkt de app ook onder belasting?</h2>
+    <ul>
+      <li><strong>Responstijd:</strong> hoe lang duurt een verzoek?</li>
+      <li><strong>Doorvoer:</strong> hoeveel verzoeken worden per seconde verwerkt?</li>
+      <li><strong>Fouten:</strong> hoeveel verzoeken of controles mislukken?</li>
+      <li><strong>Belasting:</strong> hoeveel gelijktijdige gebruikers bootsen we na?</li>
+    </ul>
+    <div class="note"><p>Snel is niet genoeg: controleer ook of de respons klopt.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Eerst de basis · Testautomatisering</p>
+    <h2>Wat doet een geautomatiseerde test?</h2>
+    <p class="lead">De test voert steeds dezelfde handelingen uit, vergelijkt het resultaat met een verwachting en rapporteert het verschil.</p>
+    <div class="grid">
+      <div class="card"><h3>1 · Arrange</h3><p>Zet de benodigde testdata en omgeving klaar.</p></div>
+      <div class="card"><h3>2 · Act</h3><p>Voer één concrete handeling uit, zoals een HTTP-request.</p></div>
+      <div class="card"><h3>3 · Assert</h3><p>Controleer of status, inhoud en gedrag voldoen aan de verwachting.</p></div>
+    </div>
+    <div class="note"><p>Een test zonder controle is alleen een geautomatiseerde actie. De assertion maakt er een test van.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Eerst de basis · Goede tests</p>
+    <h2>Maak het resultaat voorspelbaar</h2>
+    <ul>
+      <li><strong>Onafhankelijk:</strong> de test bepaalt zelf welke data en toestand nodig zijn.</li>
+      <li><strong>Leesbaar:</strong> de naam vertelt welk gedrag wordt gecontroleerd.</li>
+      <li><strong>Herhaalbaar:</strong> dezelfde handelingen geven hetzelfde testresultaat.</li>
+      <li><strong>Specifiek:</strong> controleer één duidelijke verwachting per scenario.</li>
+      <li><strong>Snel diagnostiseerbaar:</strong> foutmeldingen tonen verwacht en werkelijk resultaat.</li>
+    </ul>
+    <p class="lead">Vermijd voorwaarden zoals “de juiste testdata staat er al” of “het werkt tenzij de vorige test faalt”.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Eerst de basis · UI versus API</p>
+    <h2>Kies de laag die je wilt controleren</h2>
+    <div class="grid">
+      <div class="card"><h3>UI-test</h3><p>Simuleert een gebruiker in de browser. Controleert scherm, interactie en zichtbare feedback.</p></div>
+      <div class="card"><h3>API-test</h3><p>Stuurt rechtstreeks requests. Controleert status, gegevens en servergedrag.</p></div>
+      <div class="card"><h3>Performance-test</h3><p>Herhaalt of verdeelt werk over gebruikers om tijd, doorvoer en fouten onder belasting te meten.</p></div>
+    </div>
+    <div class="note"><p>Gebruik zoveel mogelijk de laag die bij je testdoel past. Een performance-test hoeft niet via de volledige UI te lopen.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Eerst de basis · Performance</p>
+    <h2>Welke vraag wil je beantwoorden?</h2>
+    <div class="grid">
+      <div class="card"><h3>Baseline</h3><p>Hoe presteert de applicatie met een bekende, lichte belasting?</p></div>
+      <div class="card"><h3>Load</h3><p>Blijft de applicatie stabiel bij de verwachtte belasting?</p></div>
+      <div class="card"><h3>Stress</h3><p>Wat gebeurt er wanneer de belasting steeds verder toeneemt?</p></div>
+      <div class="card"><h3>Spike</h3><p>Hoe reageert de applicatie op een plotselinge piek?</p></div>
+    </div>
+    <p class="lead">Kies eerst het doel en het realistische gebruiksscenario; pas daarna configureer je de tool.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Eerst de basis · Belasting</p>
+    <h2>Van virtuele gebruiker naar werkdruk</h2>
+    <ol>
+      <li><strong>Scenario:</strong> welke verzoeken en gebruikersacties worden uitgevoerd?</li>
+      <li><strong>Virtuele gebruikers:</strong> hoeveel gelijktijdige uitvoerders zijn actief?</li>
+      <li><strong>Denk- en pauzetijd:</strong> hoeveel tijd zit tussen handelingen of iteraties?</li>
+      <li><strong>Ramp-up:</strong> hoe snel worden gebruikers toegevoegd?</li>
+      <li><strong>Duur:</strong> hoe lang blijft de gekozen belasting actief?</li>
+    </ol>
+    <div class="note"><p>Vijf gebruikers met lange pauzes is een andere belasting dan vijf gebruikers die continu requests sturen.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Eerst de basis · Meetwaarden</p>
+    <h2>Lees cijfers altijd samen</h2>
+    <div class="grid">
+      <div class="card"><h3>Responstijd</h3><p>Hoelang een request duurt. Gemiddelde, mediaan en percentielen geven verschillende inzichten.</p></div>
+      <div class="card"><h3>Doorvoer</h3><p>Hoeveel requests per seconde de applicatie verwerkt.</p></div>
+      <div class="card"><h3>Fouten</h3><p>HTTP-fouten, mislukte assertions en onverwachte inhoud.</p></div>
+      <div class="card"><h3>Gebruik</h3><p>CPU, geheugen en netwerk kunnen helpen verklaren waar vertraging ontstaat.</p></div>
+    </div>
+    <p class="lead">Een lage responstijd zonder voldoende werkdruk of bij veel foutresponses bewijst geen goede performance.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Eerst de basis · Goede meting</p>
+    <h2>Beperk ruis en bewaar context</h2>
+    <ul>
+      <li>Meet in een bekende omgeving met voldoende representatieve testdata.</li>
+      <li>Warm de applicatie gecontroleerd op en noteer wanneer de meting start.</li>
+      <li>Verander per vergelijking zo weinig mogelijk variabelen tegelijk.</li>
+      <li>Noteer tool, versie, machine, scenario, duur, gebruikers en omgeving.</li>
+      <li>Herhaal de meting en baseer een conclusie op meerdere observaties.</li>
+    </ul>
+    <div class="note"><p>Performance-resultaten zijn gekoppeld aan context. Zonder meetopzet zijn cijfers moeilijk te reproduceren of te vergelijken.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Veilig oefenen</p>
+    <h2>Alleen op je eigen testomgeving</h2>
+    <ol>
+      <li>Start Juice Shop lokaal en wacht tot de app klaar is.</li>
+      <li>Gebruik de tweede terminal voor de metingen.</li>
+      <li>Test uitsluitend een lokale of expliciet toegewezen omgeving.</li>
+    </ol>
+    <pre><code>nvm use
+npm install
+npm start</code></pre>
+    <p class="lead">De labs gebruiken <code>http://127.0.0.1:3000</code>. Test niet op de publieke demo.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 1 · De basis</p>
+    <h2>Wat gebeurt er bij een request?</h2>
+    <div class="grid">
+      <div class="card"><h3>1 · Vraag</h3><p>De client vraagt <code>GET /api/Products</code>.</p></div>
+      <div class="card"><h3>2 · Verwerking</h3><p>De server zoekt en verwerkt de productgegevens.</p></div>
+      <div class="card"><h3>3 · Antwoord</h3><p>De client ontvangt een statuscode en JSON.</p></div>
+    </div>
+    <p class="lead">Een meting beschrijft deze interactie op dat moment en op die omgeving.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 1 · Demo</p>
+    <h2>Meet één productaanvraag</h2>
+    <pre><code>curl -sS -o /dev/null \
+  -w 'HTTP %{http_code}, totaal %{time_total} s\n' \
+  http://127.0.0.1:3000/api/Products</code></pre>
+    <ul>
+      <li>Verwacht HTTP 200; de tijd wordt in seconden getoond.</li>
+      <li>Herhaal vijf keer en noteer de verschillen.</li>
+      <li>Bekijk ook de JSON-inhoud, zonder <code>-o /dev/null</code>.</li>
+    </ul>
+    <div class="note"><p>Bespreek: waarom is één snelle meting niet genoeg?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 2 · Van request naar belasting</p>
+    <h2>Wat doet k6?</h2>
+    <ul>
+      <li>Een <strong>virtuele gebruiker</strong> (VU) voert een script uit.</li>
+      <li>Een <strong>iteratie</strong> is één uitvoering van dat script.</li>
+      <li><strong>Checks</strong> controleren verwachte eigenschappen van antwoorden.</li>
+      <li><strong>Thresholds</strong> bepalen of afgesproken meetgrenzen slagen.</li>
+    </ul>
+    <p class="lead">We beginnen klein: één VU, één endpoint, een korte looptijd.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 2 · Eerste script</p>
+    <h2>Een request, check en pauze</h2>
+    <pre><code>import http from 'k6/http'
+import { check, sleep } from 'k6'
+
+export const options = { vus: 1, duration: '10s' }
+export default function () {
+  const response = http.get('http://127.0.0.1:3000/api/Products')
+  check(response, { 'productenlijst geeft 200': r =&gt; r.status === 200 })
+  sleep(1)
+}</code></pre>
+    <p class="lead">Bouw en voer dit script zelf uit in <a href="../labs/02-k6.md">lab 2</a>.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 2 · Begrippen</p>
+    <h2>Waarom kijken we naar p95?</h2>
+    <p class="lead">Ongeveer <span class="accent">95%</span> van de gemeten verzoeken duurde niet langer dan de p95-waarde.</p>
+    <div class="grid">
+      <div class="card"><h3>Gemiddelde</h3><p>Geeft een algemeen beeld, maar kan uitschieters verbergen.</p></div>
+      <div class="card"><h3>p95</h3><p>Laat zien hoe langzaam de tragere verzoeken zijn.</p></div>
+      <div class="card"><h3>Fouten</h3><p>Een snelle foutrespons is geen succesvolle ervaring.</p></div>
+    </div>
+    <div class="note"><p>Een p95 van 200 ms betekent niet dat elk verzoek binnen 200 ms klaar is.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 2 · Bestaande suite</p>
+    <h2>Van 1 naar 5 gebruikers</h2>
+    <pre><code>mkdir -p reports
+k6 run --summary-export=reports/lab-k6-1.json performance/k6.js
+PERF_VUS=5 k6 run --summary-export=reports/lab-k6-5.json performance/k6.js</code></pre>
+    <ul>
+      <li>Drie publieke routes per iteratie, daarna één seconde pauze.</li>
+      <li>Iedere run duurt 30 seconden; voer ze na elkaar uit.</li>
+      <li>Noteer p95, foutpercentage, requests/s en geslaagde checks.</li>
+    </ul>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 2 · Thresholds</p>
+    <h2>Maak een grens bewust rood</h2>
+    <div class="grid">
+      <div class="card"><h3>Oefengrenzen</h3><p>p95 &lt; 500 ms<br>HTTP-fouten &lt; 1%<br>checks 100% geslaagd</p></div>
+      <div class="card"><h3>Waarom rood?</h3><p>Controleer dat een overschreden grens zichtbaar is én de test laat falen.</p></div>
+    </div>
+    <pre><code>PERF_P95_MS=0.01 k6 run performance/k6.js
+echo $?</code></pre>
+    <p class="lead">Bevestig een niet-nul exitcode; dit zijn oefengrenzen, geen productie-SLA.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Oefenmoment</p>
+    <h2>Lab 2 · Zelf doen</h2>
+    <ol>
+      <li>Bouw je eerste k6-script en voer het uit.</li>
+      <li>Meet de bestaande suite met 1 en 5 VU's.</li>
+      <li>Maak een drempel rood en controleer de exitcode.</li>
+      <li>Vul het meetformulier in en bespreek één verschil.</li>
+    </ol>
+    <p><a href="../labs/02-k6.md">Open lab 2 →</a></p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 3 · JMeter</p>
+    <h2>Een testplan in onderdelen</h2>
+    <div class="grid">
+      <div class="card"><h3>Thread Group</h3><p>Aantal gebruikers, ramp-up en herhalingen.</p></div>
+      <div class="card"><h3>HTTP Request</h3><p>De sampler die een verzoek verstuurt.</p></div>
+      <div class="card"><h3>Response Assertion</h3><p>Controleert bijvoorbeeld HTTP 200.</p></div>
+      <div class="card"><h3>Timer</h3><p>Voegt wachttijd toe vóór requests.</p></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 3 · Zelf bouwen</p>
+    <h2>Je eerste JMeter-request</h2>
+    <ol>
+      <li>Maak een Thread Group met 1 gebruiker en 1 loop.</li>
+      <li>Voeg GET <code>/api/Products</code> op poort 3000 toe.</li>
+      <li>Controleer met een Response Assertion op HTTP 200.</li>
+      <li>Bekijk de sample in View Results Tree.</li>
+    </ol>
+    <div class="note"><p>Gebruik de resultatenboom om te debuggen, niet om veel samples tijdens een grote test in de GUI te bewaren.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 3 · Non-GUI</p>
+    <h2>Het bestaande plan uitvoeren</h2>
+    <pre><code>mkdir -p reports
+jmeter -n -t performance/juice-shop.jmx \
+  -Jusers=1 -Jiterations=2 -l reports/lab-jmeter-kort.csv</code></pre>
+    <ul>
+      <li>Verwacht zes samples: 2 iteraties × 3 requests.</li>
+      <li>Bekijk <code>label</code>, <code>elapsed</code>, <code>responseCode</code> en <code>success</code>.</li>
+      <li>Maak daarna het HTML-dashboard met de stappen in het lab.</li>
+    </ul>
+    <p><a href="../labs/03-jmeter.md">Open lab 3 →</a></p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 3 · Resultaten</p>
+    <h2>Wat betekent geslaagd?</h2>
+    <ul>
+      <li>De assertion controleert of de responsecode 200 is.</li>
+      <li>Het dashboard toont fouten, p95 en doorvoer.</li>
+      <li>Dit JMeter-plan heeft <strong>geen automatische p95-threshold</strong>.</li>
+      <li>Controleer daarom de samples en het dashboard expliciet.</li>
+    </ul>
+    <div class="note"><p>Gebruik per run nieuwe CSV- en dashboardpaden; anders kun je oude en nieuwe resultaten mengen.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 4 · Vergelijken</p>
+    <h2>Dezelfde routes, andere belasting</h2>
+    <table>
+      <thead><tr><th>Kenmerk</th><th>k6</th><th>JMeter</th></tr></thead>
+      <tbody>
+        <tr><td>Duur</td><td>30 seconden</td><td>30 iteraties per gebruiker</td></tr>
+        <tr><td>Start</td><td>1 of 5 VU's</td><td>Ramp-up van 5 seconden</td></tr>
+        <tr><td>Pauze</td><td>1 seconde na 3 requests</td><td>Circa 1 seconde vóór elk request</td></tr>
+        <tr><td>Drempel</td><td>Automatische p95-, fout- en checkdrempels</td><td>HTTP-assertions; geen p95-drempel</td></tr>
+      </tbody>
+    </table>
+    <p class="lead">Vergelijk 1 versus 5 binnen dezelfde tool; dit zijn geen gelijkwaardige toolbenchmarks.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Lab 4 · Analyseren</p>
+    <h2>Van cijfers naar een conclusie</h2>
+    <ol>
+      <li>Vergelijk p95, fouten, doorvoer én aantallen requests.</li>
+      <li>Noteer machine, Node-versie, opwarming en andere belasting.</li>
+      <li>Leg verschillen uit zonder automatisch een oorzaak te claimen.</li>
+      <li>Herhaal metingen; maak profielen gelijk voor een toolvergelijking.</li>
+    </ol>
+    <div class="note"><p>Vraag: welke observatie kun je onderbouwen en welke moet je nog onderzoeken?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Verder kijken</p>
+    <h2>HTTP-tijd is niet de hele ervaring</h2>
+    <div class="grid">
+      <div class="card"><h3>HTTP-meting</h3><p>Meet verzoeken en antwoorden van de server.</p></div>
+      <div class="card"><h3>Browserervaring</h3><p>Meet ook laden, uitvoeren en weergeven in de browser.</p></div>
+    </div>
+    <p class="lead">Aanvullend voorbeeld: meet Largest Contentful Paint (LCP) afzonderlijk in een browser.</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Aan de slag</p>
+    <h2>Vier stappen naar inzicht</h2>
+    <ol>
+      <li><a href="../labs/01-eerste-meting.md">Je eerste meting</a></li>
+      <li><a href="../labs/02-k6.md">Van één request naar k6</a></li>
+      <li><a href="../labs/03-jmeter.md">Performance meten met JMeter</a></li>
+      <li><a href="../labs/04-vergelijken.md">Resultaten vergelijken en uitleggen</a></li>
+    </ol>
+    <p class="lead">Meet zorgvuldig. Controleer je aannames. Leg je resultaten uit.</p>
+  </section>
+</main>
+<nav aria-label="Presentatienavigatie">
+  <span class="hint">Gebruik ← →, Home en End · afdrukken via je browser</span>
+  <div class="controls">
+    <button id="previous" type="button" aria-label="Vorige slide">← Vorige</button>
+    <span id="counter" aria-live="polite"></span>
+    <button id="next" type="button" aria-label="Volgende slide">Volgende →</button>
+  </div>
+</nav>
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'))
+  const previous = document.getElementById('previous')
+  const next = document.getElementById('next')
+  const counter = document.getElementById('counter')
+  let current = 0
+
+  function showSlide(index) {
+    current = Math.max(0, Math.min(slides.length - 1, index))
+    slides.forEach((slide, i) => { slide.hidden = i !== current })
+    previous.disabled = current === 0
+    next.disabled = current === slides.length - 1
+    counter.textContent = `${current + 1} / ${slides.length}`
+    window.scrollTo(0, 0)
+  }
+
+  previous.addEventListener('click', () => showSlide(current - 1))
+  next.addEventListener('click', () => showSlide(current + 1))
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, textarea, select, [contenteditable="true"]')) return
+    if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); showSlide(current + 1) }
+    if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); showSlide(current - 1) }
+    if (event.key === 'Home') { event.preventDefault(); showSlide(0) }
+    if (event.key === 'End') { event.preventDefault(); showSlide(slides.length - 1) }
+  })
+  showSlide(0)
+</script>
+</body>
+</html>

@@ -39,6 +39,7 @@ out/
 *.iml
 *.iws
 *.swp
+reports/
 
 # Branch ghpages
 assets/

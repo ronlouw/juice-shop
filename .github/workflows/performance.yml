@@ -1,0 +1,89 @@
+name: Performance
+
+on:
+  workflow_dispatch:
+    inputs:
+      users:
+        description: Aantal virtuele gebruikers
+        type: choice
+        options: ['1', '5']
+        default: '1'
+  pull_request:
+    paths:
+      - 'performance/**'
+      - 'routes/**'
+      - 'server.ts'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Installeer en start Juice Shop
+        run: |
+          npm install
+          mkdir -p reports
+          npm start > reports/server.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat reports/server.log
+          exit 1
+      - name: Meet met k6
+        env:
+          PERF_VUS: ${{ inputs.users || '1' }}
+        run: |
+          docker run --rm --network host \
+            -e PERF_VUS -v "$PWD:/work" grafana/k6:1.0.0 \
+            run --summary-export=/work/reports/k6.json /work/performance/k6.js
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: juice-shop-k6-resultaten
+          path: reports/
+          retention-days: 7
+
+  jmeter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Installeer en start Juice Shop
+        run: |
+          npm install
+          mkdir -p reports
+          npm start > reports/server.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat reports/server.log
+          exit 1
+      - name: Meet met JMeter
+        env:
+          PERF_VUS: ${{ inputs.users || '1' }}
+        run: |
+          docker run --rm --network host \
+            -v "$PWD:/work" -w /work justb4/jmeter:5.6.3 \
+            -n -t performance/juice-shop.jmx \
+            -Jhost=127.0.0.1 -Jport=3000 -Jusers="$PERF_VUS" -Jiterations=30 \
+            -l "/work/reports/jmeter-$PERF_VUS-vus.csv" \
+            -e -o "/work/reports/jmeter-$PERF_VUS-vus-report"
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: juice-shop-jmeter-resultaten
+          path: reports/
+          retention-days: 7
